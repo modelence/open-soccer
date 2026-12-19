@@ -285,6 +285,7 @@ export class PitchKickGame {
     this.running = true;
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.clearInput);
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
     this.emit();
@@ -295,6 +296,8 @@ export class PitchKickGame {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.clearInput);
+    this.clearInput();
   }
 
   /** Pause/resume the simulation (e.g. while the settings popup is open). The
@@ -302,13 +305,7 @@ export class PitchKickGame {
    *  keys are released so nothing sticks when play resumes. */
   setPaused(paused: boolean) {
     this.paused = paused;
-    if (paused) {
-      this.keys.clear();
-      this.justPressed.length = 0;
-      this.justReleased.length = 0;
-      this.chargeKey = null;
-      this.chargeTime = 0;
-    }
+    if (paused) this.clearInput();
   }
 
   /** Apply user key bindings. Builds a physical→canonical remap so the rest of
@@ -325,6 +322,19 @@ export class PitchKickGame {
   }
 
   // ---- input --------------------------------------------------------------
+
+  // Keyup may go to a different window after blur. Cancel buffered actions
+  // instead of synthesizing key releases, which would fire a charged kick.
+  private clearInput = () => {
+    this.keys.clear();
+    this.justPressed.length = 0;
+    this.justReleased.length = 0;
+    this.chargeKey = null;
+    this.chargeTime = 0;
+    this.chargeLofted = false;
+    this.kickPending = false;
+    this.bufferTimer = 0;
+  };
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.paused) return;
